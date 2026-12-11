@@ -463,7 +463,7 @@ geom_obs_ci_tte <- function(data, show, vpc_theme) {
 geom_obs_dv_continuous <- function(data, show, vpc_theme) {
   if(show & !is.null(data$obs)) {
     ggplot2::geom_point(
-      data=data$obs[is.finite(data$obs$dv), , drop = FALSE],
+      data=data$obs[!is.na(data$obs$dv) & !is.infinite(data$obs$dv), , drop = FALSE],
       ggplot2::aes(x=idv, y = dv),
       size=vpc_theme$obs_size,
       colour=vpc_theme$obs_color,

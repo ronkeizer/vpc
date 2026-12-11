@@ -193,10 +193,28 @@ test_that("vpcdb `cens` only flags values censored at a given limit", {
   db_cens_inf <- vpc_cens(sim = sim_inf, obs = obs, lloq = 20, vpcdb = TRUE)
   expect_true(all(is.na(db_cens_inf$cens$sim)))
   expect_equal(db_cens_inf$sim$dv, sim_inf$DV)
+  # values equal to an infinite limit are not censored
+  obs_inf <- obs
+  obs_inf$DV[1] <- -Inf
+  db_linf <- vpc_cens(sim = sim, obs = obs_inf, lloq = -Inf, vpcdb = TRUE)
+  expect_true(all(is.na(db_linf$cens$obs)))
+  expect_equal(db_linf$obs$dv[1], -Inf)
   # observed data only
   db_obs <- vpc(obs = obs, lloq = 20, vpcdb = TRUE)
   expect_equal(db_obs$cens$obs %in% "lloq", obs$DV < 20)
   expect_null(db_obs$cens$sim)
+})
+
+test_that("observed points of a categorical VPC are drawn", {
+  obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  obs$DV_CAT <- cut(obs$DV, c(-Inf, 25, 75, Inf), labels = FALSE)
+  sim$DV_CAT <- cut(sim$DV, c(-Inf, 25, 75, Inf), labels = FALSE)
+  db <- vpc_cat(sim = sim, obs = obs, obs_cols = list(dv = "DV_CAT"),
+                sim_cols = list(dv = "DV_CAT"), vpcdb = TRUE)
+  lyr <- geom_obs_dv_continuous(db, show = TRUE, vpc_theme = new_vpc_theme())
+  expect_equal(nrow(lyr$data), sum(!is.na(db$obs$dv)))
+  expect_gt(nrow(lyr$data), 0)
 })
 
 test_that("plot_vpc() does not keep `cens`, which grows with the simulated data", {

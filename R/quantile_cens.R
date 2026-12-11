@@ -119,8 +119,9 @@ vpcdb_censored_output <- function(db, lloq = NULL, uloq = NULL, censor_sim = FAL
       cens[[what]] <- flag
       next
     }
-    if (!is.null(lloq)) flag[!is.na(data$dv) & data$dv == -Inf] <- "lloq"
-    if (!is.null(uloq)) flag[!is.na(data$dv) & data$dv == Inf] <- "uloq"
+    # (values equal to an infinite limit are not censored)
+    if (!is.null(lloq) && lloq > -Inf) flag[!is.na(data$dv) & data$dv == -Inf] <- "lloq"
+    if (!is.null(uloq) && uloq < Inf) flag[!is.na(data$dv) & data$dv == Inf] <- "uloq"
     censored <- !is.na(flag)
     if (any(censored)) {
       data$dv[censored] <- NA
