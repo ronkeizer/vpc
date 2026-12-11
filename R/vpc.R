@@ -56,15 +56,10 @@
 #' @param verbose show debugging information (TRUE or FALSE)
 #' @param ... Other arguments sent to other methods (like xpose or nlmixr);  Note these arguments are not used in the default vpc and are ignored by the default method.
 #' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
-#'   In the vpcdb, censored values have a missing (\code{NA}) \code{dv} in
-#'   \code{obs} and \code{sim}, and the direction of censoring is given in the
-#'   list element \code{cens}, with elements \code{obs} and \code{sim}:
-#'   character vectors aligned with the rows of \code{obs} and \code{sim}, with
-#'   values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not censored). Observed
-#'   values below \code{lloq} (or above \code{uloq}) are censored. Simulated
-#'   values are censored only with prediction- or reference-correction; otherwise
-#'   they are kept (for the prediction intervals) and \code{cens$sim} is all
-#'   \code{NA}.
+#'   In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) are
+#'   \code{NA} in \code{obs$dv}, and also in \code{sim$dv} with prediction- or
+#'   reference-correction. Without correction, simulated values are kept as is
+#'   (they are used for the prediction intervals).
 #' @export
 #' @seealso \link{vpc_cens}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -320,9 +315,12 @@ vpc_vpc <- function(sim = NULL,
       show = show
     )
   if(vpcdb) {
-    # censored values are returned as NA in `dv`, with the direction in `cens`
-    return(vpcdb_censored_output(vpc_db, lloq = cens_lloq, uloq = cens_uloq,
-                                 censor_sim = censor_sim))
+    # censored values are returned as NA (as in vpc <= 1.2.4)
+    vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = cens_lloq, uloq = cens_uloq)
+    if(censor_sim) {
+      vpc_db$sim <- censored_to_na(vpc_db$sim, lloq = cens_lloq, uloq = cens_uloq)
+    }
+    return(vpc_db)
   } else {
     msg("Plotting...", verbose=verbose)
     pl <- plot_vpc(vpc_db,

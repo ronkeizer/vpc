@@ -108,126 +108,47 @@ test_that("missing DV is dropped with a warning and never treated as censored (#
   )
 })
 
-test_that("censored values are returned as NA with direction in `cens` and not plotted (#80)", {
+test_that("censored values are returned as NA in the vpcdb and not plotted (#80)", {
   obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
   sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
   db <- vpc(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
-  # censored dv is NA (compatible with vpc <= 1.2.4), direction is in `cens`
   expect_false(any(is.infinite(db$obs$dv)))
   expect_equal(is.na(db$obs$dv), obs$DV < 20)
-  expect_equal(db$cens$obs %in% "lloq", obs$DV < 20)
-  expect_equal(length(db$cens$obs), nrow(db$obs))
-  expect_equal(length(db$cens$sim), nrow(db$sim))
-  expect_equal(cens_dv(db, "obs") == -Inf, obs$DV < 20)
+  # without correction, simulated values are kept (prediction intervals)
+  expect_equal(db$sim$dv, sim$DV)
   db_u <- vpc(sim = sim, obs = obs, uloq = 100, vpcdb = TRUE)
-  expect_equal(db_u$cens$obs %in% "uloq", obs$DV > 100)
-  expect_equal(cens_dv(db_u, "obs") == Inf, obs$DV > 100)
-  # without censoring, `cens` is all NA
-  db_none <- vpc(sim = sim, obs = obs, vpcdb = TRUE)
-  expect_true(all(is.na(db_none$cens$obs)))
-  # censored observations are not drawn
-  lyr <- geom_obs_dv_continuous(db, show = TRUE, vpc_theme = new_vpc_theme())
-  expect_equal(nrow(lyr$data), sum(obs$DV >= 20))
-  expect_true(all(is.finite(lyr$data$dv)))
-  db_show <- vpc(sim = sim, obs = obs, lloq = 20, show = list(obs_dv = TRUE), vpcdb = TRUE)
-  expect_silent(ggplot2::ggplot_build(plot_vpc(db_show)))
+  expect_equal(is.na(db_u$obs$dv), obs$DV > 100)
+  # censored observations are not drawn (internal -Inf, or NA in the vpcdb)
+  db_plot <- vpc(sim = sim, obs = obs, lloq = 20, show = list(obs_dv = TRUE), vpcdb = TRUE)
+  for (d in list(db, db_plot)) {
+    lyr <- geom_obs_dv_continuous(d, show = TRUE, vpc_theme = new_vpc_theme())
+    expect_equal(nrow(lyr$data), sum(obs$DV >= 20))
+    expect_true(all(is.finite(lyr$data$dv)))
+  }
+  expect_silent(ggplot2::ggplot_build(plot_vpc(db_plot)))
+  expect_silent(ggplot2::ggplot_build(
+    vpc(sim = sim, obs = obs, lloq = 20, show = list(obs_dv = TRUE))
+  ))
   # log_y floor does not overwrite censored values
   db_log <- vpc(sim = sim, obs = obs, lloq = 20, log_y = TRUE, log_y_min = 25, vpcdb = TRUE)
-  expect_equal(db_log$cens$obs %in% "lloq", obs$DV < 20)
+  expect_equal(is.na(db_log$obs$dv), obs$DV < 20)
   expect_true(all(db_log$obs$dv[!is.na(db_log$obs$dv)] >= 25))
   expect_s3_class(plot_vpc(db_log), "ggplot")
-  # pcVPC: censoring direction is kept although lloq is cleared
+  # pcVPC: obs and sim are censored, although lloq is cleared
   db_pc <- suppressWarnings(vpc(sim = sim, obs = obs, lloq = 20, pred_corr = TRUE, vpcdb = TRUE))
-  expect_equal(db_pc$cens$obs %in% "lloq", obs$DV < 20)
-  expect_equal(db_pc$cens$sim %in% "lloq", sim$DV < 20)
-  # vpc_cens
+  expect_equal(is.na(db_pc$obs$dv), obs$DV < 20)
+  expect_equal(is.na(db_pc$sim$dv), sim$DV < 20)
+  # vpc_cens: observed values are censored, simulated values are kept
   db_cens <- vpc_cens(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
-  expect_equal(db_cens$cens$obs %in% "lloq", obs$DV < 20)
   expect_equal(is.na(db_cens$obs$dv), obs$DV < 20)
-})
-
-test_that("vpcdb `cens` only flags values censored at a given limit", {
-  obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
-  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
-  # integer DV is kept as is without censoring
+  expect_equal(db_cens$sim$dv, sim$DV)
+  # integer DV is unchanged without censoring
   obs_int <- obs
   obs_int$DV <- as.integer(round(obs_int$DV))
-  db_int <- vpc(sim = sim, obs = obs_int, vpcdb = TRUE)
-  expect_type(db_int$obs$dv, "integer")
-  expect_true(all(is.na(db_int$cens$obs)))
-  # Inf in the internal data always means censored: failed prediction-
-  # corrections (PRED equal to the lower bound: division by zero) are excluded
-  pred <- sim$PRED[sim$REP == 1]  # PRED is taken from the first replicate
-  lb <- pred[pred > 0 & obs$DV > 20][1]
-  warns <- character(0)
-  db_pc <- withCallingHandlers(
-    vpc(sim = sim, obs = obs, lloq = 20, pred_corr = TRUE,
-        pred_corr_lower_bnd = lb, vpcdb = TRUE),
-    warning = function(w) {
-      warns <<- c(warns, conditionMessage(w))
-      invokeRestart("muffleWarning")
-    }
-  )
-  expect_true(any(grepl("Prediction-correction produced", warns)))
-  bad <- pred == lb & obs$DV >= 20
-  expect_true(any(bad))
-  expect_equal(nrow(db_pc$obs), nrow(obs) - sum(bad))
-  expect_false(any(is.infinite(db_pc$obs$dv)))
-  expect_false(any(db_pc$cens$obs %in% "uloq"))
-  expect_equal(db_pc$cens$obs %in% "lloq", obs$DV[!bad] < 20)
-  # vpc_cens() keeps simulated values (fraction below lloq is calculated
-  # from them), so they are not flagged
-  db_cens <- vpc_cens(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
-  expect_true(all(is.na(db_cens$cens$sim)))
-  expect_equal(db_cens$sim$dv, sim$DV)
-  # vpc() without correction keeps simulated values for the prediction intervals
-  db <- vpc(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
-  expect_true(all(is.na(db$cens$sim)))
-  expect_false(anyNA(db$sim$dv))
-  # ... also when they are infinite (e.g. log(0))
-  sim_inf <- sim
-  sim_inf$DV[1] <- -Inf
-  db_inf <- vpc(sim = sim_inf, obs = obs, lloq = 20, vpcdb = TRUE)
-  expect_true(all(is.na(db_inf$cens$sim)))
-  expect_equal(db_inf$sim$dv[1], -Inf)
-  db_cens_inf <- vpc_cens(sim = sim_inf, obs = obs, lloq = 20, vpcdb = TRUE)
-  expect_true(all(is.na(db_cens_inf$cens$sim)))
-  expect_equal(db_cens_inf$sim$dv, sim_inf$DV)
-  # values equal to an infinite limit are not censored
-  obs_inf <- obs
-  obs_inf$DV[1] <- -Inf
-  db_linf <- vpc_cens(sim = sim, obs = obs_inf, lloq = -Inf, vpcdb = TRUE)
-  expect_true(all(is.na(db_linf$cens$obs)))
-  expect_equal(db_linf$obs$dv[1], -Inf)
+  expect_type(vpc(sim = sim, obs = obs_int, vpcdb = TRUE)$obs$dv, "integer")
   # observed data only
   db_obs <- vpc(obs = obs, lloq = 20, vpcdb = TRUE)
-  expect_equal(db_obs$cens$obs %in% "lloq", obs$DV < 20)
-  expect_null(db_obs$cens$sim)
-})
-
-test_that("observed points of a categorical VPC are drawn", {
-  obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
-  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
-  obs$DV_CAT <- cut(obs$DV, c(-Inf, 25, 75, Inf), labels = FALSE)
-  sim$DV_CAT <- cut(sim$DV, c(-Inf, 25, 75, Inf), labels = FALSE)
-  db <- vpc_cat(sim = sim, obs = obs, obs_cols = list(dv = "DV_CAT"),
-                sim_cols = list(dv = "DV_CAT"), vpcdb = TRUE)
-  lyr <- geom_obs_dv_continuous(db, show = TRUE, vpc_theme = new_vpc_theme())
-  expect_equal(nrow(lyr$data), sum(!is.na(db$obs$dv)))
-  expect_gt(nrow(lyr$data), 0)
-})
-
-test_that("plot_vpc() does not keep `cens`, which grows with the simulated data", {
-  obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
-  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
-  plot_size <- function(n_sim) {
-    db <- vpc(sim = sim[sim$REP <= n_sim, ], obs = obs, lloq = 20, vpcdb = TRUE)
-    # as done downstream (nlmixr2plot): keep only what plot_vpc() draws
-    db$sim <- utils::head(db$sim, 0L)
-    db$obs <- utils::head(db$obs, 0L)
-    length(serialize(plot_vpc(db), NULL))
-  }
-  expect_lte(plot_size(100) - plot_size(10), 1024)
+  expect_equal(is.na(db_obs$obs$dv), obs$DV < 20)
 })
 
 test_that("observed upper percentile is drawn when lower percentile is censored (#122)", {

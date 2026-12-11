@@ -17,13 +17,8 @@
 #' @param verbose show debugging information (TRUE or FALSE)
 #' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
 #'   In the vpcdb, censored observed values (below \code{lloq} or above
-#'   \code{uloq}) have a missing (\code{NA}) \code{dv} in \code{obs}, and the
-#'   direction of censoring is given in the list element \code{cens}, with
-#'   elements \code{obs} and \code{sim}: character vectors aligned with the rows
-#'   of \code{obs} and \code{sim}, with values \code{"lloq"}, \code{"uloq"}, or
-#'   \code{NA} (not censored). Simulated values are kept as is (the fraction
-#'   below/above the limit is calculated from them), so \code{cens$sim} is all
-#'   \code{NA}.
+#'   \code{uloq}) are \code{NA} in \code{obs$dv}. Simulated values are kept as is
+#'   (the fraction below/above the limit is calculated from them).
 #' @export
 #' @seealso \link{vpc}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -208,8 +203,9 @@ vpc_cens <- function(sim = NULL,
       show = show
     )
   if(vpcdb) {
-    # censored values are returned as NA in `dv`, with the direction in `cens`
-    return(vpcdb_censored_output(vpc_db, lloq = lloq, uloq = uloq, censor_sim = FALSE))
+    # censored values are returned as NA (as in vpc <= 1.2.4)
+    vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = lloq, uloq = uloq)
+    return(vpc_db)
   } else {
     msg("Plotting...", verbose=verbose)
     pl <- plot_vpc(db = vpc_db,

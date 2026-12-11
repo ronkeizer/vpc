@@ -187,15 +187,10 @@ plotting them on the numeric scale of the independent variable).}
 }
 \value{
 a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
-  In the vpcdb, censored values have a missing (\code{NA}) \code{dv} in
-  \code{obs} and \code{sim}, and the direction of censoring is given in the
-  list element \code{cens}, with elements \code{obs} and \code{sim}:
-  character vectors aligned with the rows of \code{obs} and \code{sim}, with
-  values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not censored). Observed
-  values below \code{lloq} (or above \code{uloq}) are censored. Simulated
-  values are censored only with prediction- or reference-correction; otherwise
-  they are kept (for the prediction intervals) and \code{cens$sim} is all
-  \code{NA}.
+  In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) are
+  \code{NA} in \code{obs$dv}, and also in \code{sim$dv} with prediction- or
+  reference-correction. Without correction, simulated values are kept as is
+  (they are used for the prediction intervals).
 }
 \description{
 Creates a VPC plot from observed and simulation data

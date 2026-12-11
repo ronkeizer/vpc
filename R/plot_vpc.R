@@ -39,9 +39,6 @@ plot_vpc <- function(db,
                      ylab = NULL,
                      title = NULL,
                      verbose = FALSE) {
-  # the censoring direction is not drawn; drop it so that it is not kept in
-  # the environment of the plot (its size grows with the simulated data)
-  db$cens <- NULL
   if(is.null(vpc_theme) || !inherits(vpc_theme, "vpc_theme")) {
     vpc_theme <- new_vpc_theme()
   }
@@ -458,8 +455,8 @@ geom_obs_ci_tte <- function(data, show, vpc_theme) {
   }
 }
 
-#' @describeIn vpc_ggplot Show observed data points (censored values, which
-#'   have a missing \code{dv}, are not shown)
+#' @describeIn vpc_ggplot Show observed data points (censored values, stored
+#'   as \code{-Inf}/\code{Inf} or \code{NA}, are not shown)
 geom_obs_dv_continuous <- function(data, show, vpc_theme) {
   if(show & !is.null(data$obs)) {
     ggplot2::geom_point(

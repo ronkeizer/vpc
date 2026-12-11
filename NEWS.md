@@ -1,19 +1,10 @@
 # vpc 1.3.9
 - vpcdb output (`vpcdb = TRUE`) of `vpc()` and `vpc_cens()`: censored values
-  in `obs$dv` and `sim$dv` are returned as `NA` again (as in vpc 1.2.4),
-  instead of `-Inf`/`Inf` (introduced in 1.3.5), as downstream packages (e.g.
-  xpose) draw observed points from `obs$dv` directly and showed censored
-  observations at the bottom of the plot. The direction of censoring is
-  returned in the new element `cens` (`cens$obs`, `cens$sim`: `"lloq"`,
-  `"uloq"` or `NA`, aligned with the rows of `obs` and `sim`). Internally,
-  censored values are still represented as `-Inf`/`Inf`. `plot_vpc()` does not
-  keep `cens` in the plot object. Simulated values are censored (and flagged)
-  only with prediction- or reference-correction; `vpc()` without correction and
-  `vpc_cens()` keep them as is.
-- `vpc()` with `pred_corr = TRUE`: values for which the prediction-correction
-  fails (non-finite result, e.g. `PRED` equal to `pred_corr_lower_bnd`) are now
-  excluded with a warning, as for reference-correction, instead of being kept
-  as `Inf`/`-Inf` (and counted as censored).
+  in `obs$dv` (and `sim$dv`, for prediction-/reference-corrected VPCs) are
+  returned as `NA` again, as in vpc 1.2.4, instead of `-Inf`/`Inf` (introduced
+  in 1.3.5). Downstream packages (e.g. xpose) draw observed points from
+  `obs$dv` directly and showed censored observations at the bottom of the
+  plot. Internally, censored values are still represented as `-Inf`/`Inf`.
 
 # vpc 1.3.8
 - `vpc_tte(rtte = TRUE, rtte_calc_diff = TRUE)`: the event number (`rtte`) is
@@ -77,7 +68,7 @@
     kept, also for prediction-/reference-corrected VPCs. `plot_vpc()` does not
     draw censored observations. Code that uses `is.na()` on the `vpcdb` data
     to find censored values should use `is.infinite()` instead. (Reverted in
-    1.3.9: censored values are `NA` again, with the direction in `cens`.)
+    1.3.9: censored values are returned as `NA` again.)
   - the `log_y` floor no longer applies to censored values.
 
 # vpc 1.3.4
