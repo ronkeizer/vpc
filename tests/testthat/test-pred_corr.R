@@ -195,3 +195,47 @@ test_that("prediction-correction errors when PRED is not available", {
     "pred-variable for observed data \\(PRED\\) not found"
   )
 })
+
+test_that("failed multiplicative correction (PRED equal to lower bound) is dropped, not treated as censored (#133)", {
+  dat <- data.frame(
+    strat = 1, bin = 1,
+    dv = c(10, 20, 1, -Inf, 30),
+    PRED = c(5, 2, 2, 2, 20)
+  )
+  res <- pred_correction_core(dat, "PRED", pred_corr_lower_bnd = 2)
+  # rows 2 and 3 have PRED == lb: dv > lb gives Inf, dv < lb gives -Inf
+  expect_equal(attr(res, "n_failed"), 2)
+  expect_equal(nrow(res), 3)
+  # median(PRED) = 2, censored row (-Inf) is kept as is
+  expect_equal(res$dv, c(2 + (10 - 2) * 0 / 3, -Inf, 2 + (30 - 2) * 0 / 18))
+  # DV equal to lb and PRED equal to lb gives NaN, also dropped
+  dat2 <- data.frame(strat = 1, bin = 1, dv = c(2, 4, 6), PRED = c(2, 4, 6))
+  res2 <- pred_correction_core(dat2, "PRED", pred_corr_lower_bnd = 2)
+  expect_equal(attr(res2, "n_failed"), 1)
+  expect_equal(res2$dv, 2 + (c(4, 6) - 2) * (4 - 2) / (c(4, 6) - 2))
+  # nothing fails: attribute is 0 and all rows kept
+  res3 <- pred_correction_core(dat2, "PRED", pred_corr_lower_bnd = 0)
+  expect_equal(attr(res3, "n_failed"), 0)
+  expect_equal(nrow(res3), 3)
+})
+
+test_that("vpc() with pred_corr warns about and excludes failed corrections (#133)", {
+  obs <- vpc::simple_data$obs
+  sim <- vpc::simple_data$sim
+  lb <- 0.5
+  # obs takes PRED from the first replicate, so rows 5 and 50 fail in obs
+  # and sim; row 605 is in the second replicate (sim only)
+  sim$PRED[c(5, 50, 605)] <- lb
+  expect_warning(
+    db <- vpc(sim = sim, obs = obs, pred_corr = TRUE, pred_corr_lower_bnd = lb, vpcdb = TRUE),
+    "Prediction-correction produced 5 non-finite values"
+  )
+  expect_false(any(is.infinite(db$obs$dv)))
+  expect_false(any(is.infinite(db$sim$dv)))
+  # no failed records: no warning
+  expect_no_warning(
+    ref <- vpc(sim = vpc::simple_data$sim, obs = obs, pred_corr = TRUE, pred_corr_lower_bnd = lb, vpcdb = TRUE)
+  )
+  expect_equal(nrow(db$obs), nrow(ref$obs) - 2)
+  expect_equal(nrow(db$sim), nrow(ref$sim) - 3)
+})

@@ -44,4 +44,11 @@ Two forms of correction are available:
 }
 In both cases \eqn{PRED_{bin}}{PRED_bin} is the median of \code{pred}
 within the stratum and bin.
+
+Records with a finite \code{dv} for which the correction gives a
+non-finite value (e.g. \code{pred} equal to a nonzero
+\code{pred_corr_lower_bnd} in the multiplicative form, which divides by
+zero) are removed, so that they are not mistaken for censored values. The
+number of removed records is stored in the \code{"n_failed"} attribute of
+the result; \code{calc_pred_corr_continuous()} warns about them.
 }

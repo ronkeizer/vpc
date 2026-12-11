@@ -1,4 +1,4 @@
-# vpc 1.3.9
+# vpc 1.3.10
 - `vpc()`, `vpc_cens()` and `vpc_cat()` without observed data are much faster
   with the binning methods from classInt (e.g. the default `"jenks"`) when
   there are many simulations (#132). Bins are now determined from the first
@@ -7,6 +7,15 @@
   are widened when needed to include all simulated data. `vpc_cens()` with 100
   simulations of `simple_data` now takes well under a second instead of about
   25 minutes.
+
+# vpc 1.3.9
+- Multiplicative prediction-correction: records whose `PRED` equals a nonzero
+  `pred_corr_lower_bnd` (which divides by zero), or for which the correction
+  otherwise turns a finite DV into a non-finite value, are now excluded from
+  the VPC with a warning (#133), as is already done for the reference
+  correction. Previously the resulting `Inf`/`-Inf` values were kept and
+  treated as censored (above ULOQ / below LLOQ). If all records in a bin are
+  excluded, that bin is dropped from the summaries.
 
 # vpc 1.3.8
 - `vpc_tte(rtte = TRUE, rtte_calc_diff = TRUE)`: the event number (`rtte`) is
