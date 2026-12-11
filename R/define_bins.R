@@ -43,7 +43,7 @@ define_bins <- function(obs, sim, bins, n_bins, bin_by_strata=FALSE, verbose=FAL
     if (!is.null(obs)) {
       bins <- auto_bin(obs, bins, n_bins)
     } else { # get from sim
-      bins <- auto_bin(sim, bins, n_bins)
+      bins <- auto_bin_sim(sim, bins, n_bins)
     }
     if (is.null(bins)) {
       msg("Automatic binning unsuccessful, try increasing the number of bins, or specify vector of bin separators manually.", verbose)
@@ -83,9 +83,10 @@ define_bins_by_strata <- function(obs, sim, bins, n_bins, verbose=FALSE) {
       dat_s <- NULL
       if (!is.null(obs)) dat_s <- obs[strat_key(obs$strat) == s, , drop = FALSE]
       if ((is.null(dat_s) || nrow(dat_s) == 0) && !is.null(sim)) {
-        dat_s <- sim[strat_key(sim$strat) == s, , drop = FALSE]
+        bins_s <- auto_bin_sim(sim[strat_key(sim$strat) == s, , drop = FALSE], bins_s, n_bins_s)
+      } else {
+        bins_s <- auto_bin(dat_s, bins_s, n_bins_s)
       }
-      bins_s <- auto_bin(dat_s, bins_s, n_bins_s)
       if (is.null(bins_s)) {
         stop("Automatic binning unsuccessful for stratum `", strat_label(s), "`, try increasing the number of bins, or specify bin separators manually.")
       }
@@ -103,6 +104,31 @@ define_bins_by_strata <- function(obs, sim, bins, n_bins, verbose=FALSE) {
     obs=obs,
     sim=sim
   )
+}
+
+#' Automatic binning based on simulated data
+#'
+#' The binning methods from classInt (e.g. the default "jenks") scale
+#' quadratically with the number of data points, so binning on all simulated
+#' records gets very slow with many simulations (#132). For these methods, the
+#' bins are therefore determined from the first simulation only (which, like
+#' the observed data, holds a single replicate of the design), after which the
+#' outer bin separators are widened when needed to include all simulated data.
+#' Other binning methods use all simulated data.
+#' @param sim simulated data, with columns `idv` and `sim`
+#' @inheritParams auto_bin
+#' @noRd
+auto_bin_sim <- function(sim, type, n_bins) {
+  if (length(type) != 1 || !type %in% classint_styles || is.null(sim$sim) || nrow(sim) == 0) {
+    return(auto_bin(sim, type, n_bins))
+  }
+  first_sim <- sim[sim$sim == min(sim$sim, na.rm = TRUE) & !is.na(sim$sim), , drop = FALSE]
+  bins <- auto_bin(first_sim, type, n_bins)
+  if (is.null(bins) || length(bins) == 0) return(bins)
+  rng <- range(sim$idv, na.rm = TRUE)
+  bins[1] <- min(bins[1], rng[1])
+  bins[length(bins)] <- max(bins[length(bins)], rng[2])
+  bins
 }
 
 #' Internal stratum key used for per-stratum binning
