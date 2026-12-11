@@ -86,3 +86,26 @@ censor_dv <- function(dv, lloq = NULL, uloq = NULL) {
   if (!is.null(uloq)) dv[!is.na(dv) & dv > uloq] <- Inf
   dv
 }
+
+#' Convert internally censored values to the vpcdb output format
+#'
+#' Internally, censored values are stored as \code{-Inf} (below \code{lloq}) or
+#' \code{Inf} (above \code{uloq}). In the returned vpcdb object they are
+#' \code{NA} in the \code{dv} column (as in vpc <= 1.2.4, for compatibility with
+#' downstream packages), and the censoring direction is returned separately.
+#'
+#' @param data data.frame with a \code{dv} column, or \code{NULL}
+#' @return list with \code{data} (censored \code{dv} set to \code{NA}) and
+#'   \code{cens}, a character vector aligned with the rows of \code{data}:
+#'   \code{"lloq"}, \code{"uloq"} or \code{NA} (not censored)
+#' @noRd
+uncensor_output <- function(data) {
+  if (is.null(data) || is.null(data$dv)) {
+    return(list(data = data, cens = NULL))
+  }
+  cens <- rep(NA_character_, nrow(data))
+  cens[!is.na(data$dv) & data$dv == -Inf] <- "lloq"
+  cens[!is.na(data$dv) & data$dv == Inf] <- "uloq"
+  data$dv[!is.na(cens)] <- NA_real_
+  list(data = data, cens = cens)
+}

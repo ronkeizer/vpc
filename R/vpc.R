@@ -55,7 +55,13 @@
 #' @param vpcdb Boolean whether to return the underlying vpcdb rather than the plot
 #' @param verbose show debugging information (TRUE or FALSE)
 #' @param ... Other arguments sent to other methods (like xpose or nlmixr);  Note these arguments are not used in the default vpc and are ignored by the default method.
-#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default)
+#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
+#'   In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) have a
+#'   missing (\code{NA}) \code{dv} in \code{obs} and \code{sim}. The direction of
+#'   censoring is given in the list element \code{cens}, with elements \code{obs}
+#'   and \code{sim}: character vectors aligned with the rows of \code{obs} and
+#'   \code{sim}, with values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not
+#'   censored).
 #' @export
 #' @seealso \link{vpc_cens}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -287,15 +293,19 @@ vpc_vpc <- function(sim = NULL,
     )
   # Wrapup ####
   # data combined and handed off to separate plotting function
-  # (censored values are kept as -Inf/Inf, plot_vpc() does not draw them)
+  # censored values are returned as NA in `dv`, with the censoring direction
+  # in `cens` (plot_vpc() does not draw them)
+  out_obs <- uncensor_output(pred_corr_data$obs)
+  out_sim <- uncensor_output(pred_corr_data$sim)
   vpc_db <-
     as_vpcdb(
-      sim = pred_corr_data$sim,
+      sim = out_sim$data,
       vpc_dat = calc_data$vpc_dat,
       smooth = smooth,
       stratify = stratify,
       aggr_obs = calc_data$aggr_obs,
-      obs = pred_corr_data$obs,
+      obs = out_obs$data,
+      cens = list(obs = out_obs$cens, sim = out_sim$cens),
       bins = bins,
       facet = facet,
       scales = scales,

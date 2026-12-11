@@ -15,7 +15,13 @@
 #' @param ci confidence interval to plot. Default is (0.05, 0.95)
 #' @param vpcdb boolean whether to return the underlying vpcdb rather than the plot
 #' @param verbose show debugging information (TRUE or FALSE)
-#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default)
+#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
+#'   In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) have a
+#'   missing (\code{NA}) \code{dv} in \code{obs} and \code{sim}. The direction of
+#'   censoring is given in the list element \code{cens}, with elements \code{obs}
+#'   and \code{sim}: character vectors aligned with the rows of \code{obs} and
+#'   \code{sim}, with values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not
+#'   censored).
 #' @export
 #' @seealso \link{vpc}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -182,15 +188,18 @@ vpc_cens <- function(sim = NULL,
   }
 
   ## plotting starts here
+  out_obs <- uncensor_output(obs)
+  out_sim <- uncensor_output(sim)
   vpc_db <-
     as_vpcdb(
-      sim = sim,
+      sim = out_sim$data,
       vpc_dat = vpc_dat,
       stratify = stratify,
       stratify_original = stratify_original,
       stratify_color = stratify_color,
       aggr_obs = aggr_obs,
-      obs = obs,
+      obs = out_obs$data,
+      cens = list(obs = out_obs$cens, sim = out_sim$cens),
       bins = bins,
       facet = facet,
       labeller = labeller,
