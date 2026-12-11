@@ -430,3 +430,82 @@ test_that("bin_by_strata keeps strata distinct when values contain the separator
   expect_equal(db2$aggr_obs$bin_max[db2$aggr_obs$strat1 == "a"], c(10, 60))
   expect_s3_class(ggplot2::ggplot_build(plot_vpc(db2)), "ggplot_built")
 })
+
+test_that("binning on simulated data only uses the first simulation for classInt methods (#132)", {
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  sim <- sim[sim$REP <= 20, ]
+  db <- vpc_cens(sim = sim, lloq = 20, vpcdb = TRUE)
+  expect_equal(
+    as.numeric(db$bins),
+    as.numeric(auto_bin(sim$TIME[sim$REP == 1], type = "jenks", n_bins = 8))
+  )
+  expect_equal(sum(is.na(db$sim$bin)), 0)
+  # same bins as when binning on the observed data, which has the same design
+  db_obs <- vpc_cens(sim = sim, obs = simple_data$obs, lloq = 20, vpcdb = TRUE)
+  expect_equal(as.numeric(db$bins), as.numeric(db_obs$bins))
+})
+
+test_that("bins from the first simulation are widened to include all simulated data (#132)", {
+  sim <- data.frame(
+    sim = rep(1:3, each = 20),
+    idv = c(seq(1, 20), seq(0.5, 20), seq(1, 25, length.out = 20))
+  )
+  bins <- auto_bin_sim(sim, "jenks", 4)
+  expect_equal(bins[1], 0.5)
+  expect_equal(bins[length(bins)], 25)
+  expect_equal(n_unbinned(sim$idv, bins), 0)
+  # other binning methods use all simulated data
+  expect_equal(auto_bin_sim(sim, "time", 4), auto_bin(sim$idv, "time", 4))
+})
+
+test_that("per-stratum binning on simulated data only bins all data (#132)", {
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  sim <- sim[sim$REP <= 5, ]
+  sim$SEX <- ifelse(sim$ID %% 2 == 0, "m", "f")
+  db <- vpc_cens(sim = sim, lloq = 20, stratify = "SEX", bin_by_strata = TRUE, vpcdb = TRUE)
+  expect_equal(sum(is.na(db$sim$bin)), 0)
+  expect_named(db$bins, c("f", "m"), ignore.order = TRUE)
+})
+
+test_that("binning on simulated data only works with factor or character simulation labels (#132)", {
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  sim <- sim[sim$REP <= 3, ]
+  expected <- vpc_cens(sim = sim, lloq = 20, vpcdb = TRUE)$bins
+  for (lab in list(factor(sim$REP, levels = c(3, 1, 2)), paste0("r", sim$REP))) {
+    sim$sim <- lab
+    db <- vpc_cens(sim = sim, lloq = 20, vpcdb = TRUE)
+    expect_false(is.numeric(db$sim$sim))
+    expect_equal(as.numeric(db$bins), as.numeric(expected))
+    expect_equal(sum(is.na(db$sim$bin)), 0)
+  }
+})
+
+test_that("binning on simulated data only handles heterogeneous or sparse simulations (#132)", {
+  # one record per simulation, each at a different time: the first
+  # simulation alone has a single unique value, so more simulations are used
+  sim <- data.frame(id = 1L, time = 1:20, dv = 1:20, sim = 1:20)
+  db <- suppressWarnings(vpc_cens(sim = sim, lloq = 5, vpcdb = TRUE))
+  expect_equal(as.numeric(db$bins), as.numeric(auto_bin(1:20, type = "jenks", n_bins = 8)))
+  expect_equal(sum(is.na(db$sim$bin)), 0)
+
+  # simulations are added until enough records and distinct values are found
+  sim <- data.frame(sim = rep(1:100, each = 10), idv = rep(1:10, 100) + rep(0:99, each = 10) / 100)
+  bins <- auto_bin_sim(sim, "jenks", 8, min_records = 50)
+  expect_equal(bins, {
+    b <- auto_bin(sim$idv[sim$sim <= 5], "jenks", 8)
+    b[length(b)] <- max(sim$idv)
+    b
+  })
+  expect_equal(n_unbinned(sim$idv, bins), 0)
+
+  # a sparse stratum (one record per simulation) bins without error
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  sim <- sim[sim$REP <= 20, ]
+  sim$GRP <- "a"
+  sparse <- which(!duplicated(sim$REP))
+  sim$GRP[sparse] <- "b"
+  sim$TIME[sparse] <- seq_along(sparse)
+  db <- vpc_cens(sim = sim, lloq = 20, stratify = "GRP", bin_by_strata = TRUE, vpcdb = TRUE)
+  expect_equal(sum(is.na(db$sim$bin)), 0)
+  expect_gt(length(db$bins[["b"]]), 2)
+})

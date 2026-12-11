@@ -43,7 +43,7 @@ define_bins <- function(obs, sim, bins, n_bins, bin_by_strata=FALSE, verbose=FAL
     if (!is.null(obs)) {
       bins <- auto_bin(obs, bins, n_bins)
     } else { # get from sim
-      bins <- auto_bin(sim, bins, n_bins)
+      bins <- auto_bin_sim(sim, bins, n_bins)
     }
     if (is.null(bins)) {
       msg("Automatic binning unsuccessful, try increasing the number of bins, or specify vector of bin separators manually.", verbose)
@@ -83,9 +83,10 @@ define_bins_by_strata <- function(obs, sim, bins, n_bins, verbose=FALSE) {
       dat_s <- NULL
       if (!is.null(obs)) dat_s <- obs[strat_key(obs$strat) == s, , drop = FALSE]
       if ((is.null(dat_s) || nrow(dat_s) == 0) && !is.null(sim)) {
-        dat_s <- sim[strat_key(sim$strat) == s, , drop = FALSE]
+        bins_s <- auto_bin_sim(sim[strat_key(sim$strat) == s, , drop = FALSE], bins_s, n_bins_s)
+      } else {
+        bins_s <- auto_bin(dat_s, bins_s, n_bins_s)
       }
-      bins_s <- auto_bin(dat_s, bins_s, n_bins_s)
       if (is.null(bins_s)) {
         stop("Automatic binning unsuccessful for stratum `", strat_label(s), "`, try increasing the number of bins, or specify bin separators manually.")
       }
@@ -103,6 +104,50 @@ define_bins_by_strata <- function(obs, sim, bins, n_bins, verbose=FALSE) {
     obs=obs,
     sim=sim
   )
+}
+
+#' Automatic binning based on simulated data
+#'
+#' The binning methods from classInt (e.g. the default "jenks") scale
+#' quadratically with the number of data points, so binning on all simulated
+#' records gets very slow with many simulations (#132). For these methods, the
+#' bins are therefore determined from a subset of whole simulations, taken in
+#' order of appearance: the first simulation (which, like the observed data,
+#' usually holds a single replicate of the design), plus as many further
+#' simulations as needed to reach at least `min_records` records and enough
+#' distinct values of the independent variable for the requested number of
+#' bins. Small or sparse simulations (e.g. heterogeneous designs, or strata
+#' with few records per simulation) therefore still bin on (up to) all data.
+#' The outer bin separators are widened when needed to include all simulated
+#' data. Other binning methods use all simulated data.
+#' @param sim simulated data, with columns `idv` and `sim`
+#' @param min_records minimum number of records to determine the bins from
+#' @inheritParams auto_bin
+#' @noRd
+auto_bin_sim <- function(sim, type, n_bins, min_records = 500) {
+  if (length(type) != 1 || !type %in% classint_styles || is.null(sim$sim) || nrow(sim) == 0) {
+    return(auto_bin(sim, type, n_bins))
+  }
+  # Simulation labels may be factors or characters, so take them by order of
+  # appearance instead of ordering them
+  ok <- !is.na(sim$sim) & !is.na(sim$idv)
+  labels <- unique(sim$sim[ok])
+  rows <- split(which(ok), factor(as.character(sim$sim[ok]), levels = unique(as.character(labels))))
+  n_distinct_all <- length(unique(sim$idv[ok]))
+  min_distinct <- min(n_distinct_all, if (is.numeric(n_bins)) n_bins[1] + 1 else 2)
+  idx <- integer(0)
+  distinct <- numeric(0)
+  for (r in rows) {
+    idx <- c(idx, r)
+    distinct <- unique(c(distinct, sim$idv[r]))
+    if (length(idx) >= min_records && length(distinct) >= min_distinct) break
+  }
+  bins <- auto_bin(sim[idx, , drop = FALSE], type, n_bins)
+  if (is.null(bins) || length(bins) == 0) return(bins)
+  rng <- range(sim$idv, na.rm = TRUE)
+  bins[1] <- min(bins[1], rng[1])
+  bins[length(bins)] <- max(bins[length(bins)], rng[2])
+  bins
 }
 
 #' Internal stratum key used for per-stratum binning
