@@ -2,11 +2,12 @@
 - `vpc()` and `vpc_cens()` without observed data are much faster
   with the binning methods from classInt (e.g. the default `"jenks"`) when
   there are many simulations (#132). Bins are now determined from the first
-  simulation instead of from all simulated records (Jenks binning scales
-  quadratically with the number of data points), and the outer bin separators
-  are widened when needed to include all simulated data. `vpc_cens()` with 100
-  simulations of `simple_data` now takes well under a second instead of about
-  25 minutes.
+  simulation (plus further simulations when needed to have at least 500
+  records and enough distinct time points) instead of from all simulated
+  records, since Jenks binning scales quadratically with the number of data
+  points. The outer bin separators are widened when needed to include all
+  simulated data. `vpc_cens()` with 100 simulations of `simple_data` now takes
+  well under a second instead of about 25 minutes.
 
 # vpc 1.3.9
 - Multiplicative prediction-correction: records whose `PRED` equals a nonzero

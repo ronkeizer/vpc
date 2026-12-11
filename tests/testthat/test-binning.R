@@ -479,3 +479,33 @@ test_that("binning on simulated data only works with factor or character simulat
     expect_equal(sum(is.na(db$sim$bin)), 0)
   }
 })
+
+test_that("binning on simulated data only handles heterogeneous or sparse simulations (#132)", {
+  # one record per simulation, each at a different time: the first
+  # simulation alone has a single unique value, so more simulations are used
+  sim <- data.frame(id = 1L, time = 1:20, dv = 1:20, sim = 1:20)
+  db <- suppressWarnings(vpc_cens(sim = sim, lloq = 5, vpcdb = TRUE))
+  expect_equal(as.numeric(db$bins), as.numeric(auto_bin(1:20, type = "jenks", n_bins = 8)))
+  expect_equal(sum(is.na(db$sim$bin)), 0)
+
+  # simulations are added until enough records and distinct values are found
+  sim <- data.frame(sim = rep(1:100, each = 10), idv = rep(1:10, 100) + rep(0:99, each = 10) / 100)
+  bins <- auto_bin_sim(sim, "jenks", 8, min_records = 50)
+  expect_equal(bins, {
+    b <- auto_bin(sim$idv[sim$sim <= 5], "jenks", 8)
+    b[length(b)] <- max(sim$idv)
+    b
+  })
+  expect_equal(n_unbinned(sim$idv, bins), 0)
+
+  # a sparse stratum (one record per simulation) bins without error
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  sim <- sim[sim$REP <= 20, ]
+  sim$GRP <- "a"
+  sparse <- which(!duplicated(sim$REP))
+  sim$GRP[sparse] <- "b"
+  sim$TIME[sparse] <- seq_along(sparse)
+  db <- vpc_cens(sim = sim, lloq = 20, stratify = "GRP", bin_by_strata = TRUE, vpcdb = TRUE)
+  expect_equal(sum(is.na(db$sim$bin)), 0)
+  expect_gt(length(db$bins[["b"]]), 2)
+})
