@@ -22,10 +22,13 @@ calc_pred_corr_continuous <- function(sim, obs, pred_corr, pred_corr_lower_bnd, 
       )
     }
   }
+  n_failed <- 0
   if(!is.null(obs)) {
     if(pred_corr) {
       msg("Performing prediction-correction on observed data...", verbose=verbose)
       obs <- pred_correction_core(obs, cols$obs$pred, pred_corr_lower_bnd, pred_corr_method)
+      n_failed <- n_failed + attr(obs, "n_failed")
+      attr(obs, "n_failed") <- NULL
     }
   }
   if(!is.null(sim)) {
@@ -33,7 +36,15 @@ calc_pred_corr_continuous <- function(sim, obs, pred_corr, pred_corr_lower_bnd, 
     if(pred_corr) {
       msg("Performing prediction-correction on simulated data...", verbose=verbose)
       sim <- pred_correction_core(sim, cols$sim$pred, pred_corr_lower_bnd, pred_corr_method)
+      n_failed <- n_failed + attr(sim, "n_failed")
+      attr(sim, "n_failed") <- NULL
     }
+  }
+  if(n_failed > 0) {
+    warning(
+      "Prediction-correction produced ", n_failed, " non-finite values ",
+      "(e.g. PRED equal to `pred_corr_lower_bnd`). These are excluded from the VPC."
+    )
   }
   list(
     sim=sim,
@@ -60,6 +71,13 @@ calc_pred_corr_continuous <- function(sim, obs, pred_corr, pred_corr_lower_bnd, 
 #' }
 #' In both cases \eqn{PRED_{bin}}{PRED_bin} is the median of \code{pred}
 #' within the stratum and bin.
+#'
+#' Records with a finite \code{dv} for which the correction gives a
+#' non-finite value (e.g. \code{pred} equal to a nonzero
+#' \code{pred_corr_lower_bnd} in the multiplicative form, which divides by
+#' zero) are removed, so that they are not mistaken for censored values. The
+#' number of removed records is stored in the \code{"n_failed"} attribute of
+#' the result; \code{calc_pred_corr_continuous()} warns about them.
 #' 
 #' @param data dataset, either `sim` or `obs` data.frame
 #' @param pred_col cols$obs$pred
@@ -70,6 +88,7 @@ pred_correction_core <- function(data, pred_col, pred_corr_lower_bnd = 0,
                                  pred_corr_method = "multiplicative") {
   pred_corr_method <- match.arg(pred_corr_method, c("multiplicative", "additive"))
   data$pred <- data[[pred_col]]
+  dv_finite <- is.finite(as.num(data$dv))
   data <- data %>% 
     dplyr::group_by(strat, bin) %>% 
     dplyr::mutate(pred_bin = median(as.num(pred)))
@@ -84,7 +103,12 @@ pred_correction_core <- function(data, pred_col, pred_corr_lower_bnd = 0,
       (data[row_idx,]$pred_bin - pred_corr_lower_bnd) / 
       (data[row_idx,]$pred - pred_corr_lower_bnd)
   }
-  data  
+  failed <- dv_finite & !is.finite(as.num(data$dv))
+  if(any(failed)) {
+    data <- data[!failed, , drop = FALSE]
+  }
+  attr(data, "n_failed") <- sum(failed)
+  data
 }
 
 #' Determine and check the prediction-correction method
