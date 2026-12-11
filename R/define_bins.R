@@ -122,7 +122,10 @@ auto_bin_sim <- function(sim, type, n_bins) {
   if (length(type) != 1 || !type %in% classint_styles || is.null(sim$sim) || nrow(sim) == 0) {
     return(auto_bin(sim, type, n_bins))
   }
-  first_sim <- sim[sim$sim == min(sim$sim, na.rm = TRUE) & !is.na(sim$sim), , drop = FALSE]
+  # first simulation in the data; labels may be factors or characters, so
+  # select by order of appearance instead of ordering them
+  first_label <- unique(sim$sim[!is.na(sim$sim)])[1]
+  first_sim <- sim[!is.na(sim$sim) & sim$sim == first_label, , drop = FALSE]
   bins <- auto_bin(first_sim, type, n_bins)
   if (is.null(bins) || length(bins) == 0) return(bins)
   rng <- range(sim$idv, na.rm = TRUE)

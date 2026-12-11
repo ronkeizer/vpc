@@ -466,3 +466,16 @@ test_that("per-stratum binning on simulated data only bins all data (#132)", {
   expect_equal(sum(is.na(db$sim$bin)), 0)
   expect_named(db$bins, c("f", "m"), ignore.order = TRUE)
 })
+
+test_that("binning on simulated data only works with factor or character simulation labels (#132)", {
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  sim <- sim[sim$REP <= 3, ]
+  expected <- vpc_cens(sim = sim, lloq = 20, vpcdb = TRUE)$bins
+  for (lab in list(factor(sim$REP, levels = c(3, 1, 2)), paste0("r", sim$REP))) {
+    sim$sim <- lab
+    db <- vpc_cens(sim = sim, lloq = 20, vpcdb = TRUE)
+    expect_false(is.numeric(db$sim$sim))
+    expect_equal(as.numeric(db$bins), as.numeric(expected))
+    expect_equal(sum(is.na(db$sim$bin)), 0)
+  }
+})

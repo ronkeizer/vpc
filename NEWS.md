@@ -1,5 +1,5 @@
 # vpc 1.3.10
-- `vpc()`, `vpc_cens()` and `vpc_cat()` without observed data are much faster
+- `vpc()` and `vpc_cens()` without observed data are much faster
   with the binning methods from classInt (e.g. the default `"jenks"`) when
   there are many simulations (#132). Bins are now determined from the first
   simulation instead of from all simulated records (Jenks binning scales
