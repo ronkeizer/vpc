@@ -158,6 +158,8 @@ test_that("censored values are returned as NA in the vpcdb and not plotted (#80)
   obs_inf$DV[1] <- -Inf
   db_linf <- vpc_cens(sim = sim, obs = obs_inf, lloq = -Inf, vpcdb = TRUE)
   expect_equal(db_linf$obs$dv[1], -Inf)
+  # a missing limit does not give an error
+  expect_equal(vpc(sim = sim, obs = obs, lloq = NA_real_, vpcdb = TRUE)$obs$dv, obs$DV)
 })
 
 test_that("observed upper percentile is drawn when lower percentile is censored (#122)", {

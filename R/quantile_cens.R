@@ -102,8 +102,8 @@ censored_to_na <- function(data, lloq = NULL, uloq = NULL) {
   if (is.null(data) || is.null(data$dv)) return(data)
   censored <- rep(FALSE, nrow(data))
   # (a value equal to an infinite limit is not censored)
-  if (!is.null(lloq) && lloq > -Inf) censored <- censored | (!is.na(data$dv) & data$dv == -Inf)
-  if (!is.null(uloq) && uloq < Inf) censored <- censored | (!is.na(data$dv) & data$dv == Inf)
+  if (isTRUE(lloq > -Inf)) censored <- censored | (!is.na(data$dv) & data$dv == -Inf)
+  if (isTRUE(uloq < Inf)) censored <- censored | (!is.na(data$dv) & data$dv == Inf)
   if (any(censored)) data$dv[censored] <- NA
   data
 }
