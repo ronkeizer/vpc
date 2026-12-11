@@ -102,17 +102,23 @@ censor_dv <- function(dv, lloq = NULL, uloq = NULL) {
 #' @param db vpcdb object
 #' @param lloq,uloq limits of quantification used for censoring (before any
 #'   prediction-/reference-correction cleared them)
+#' @param censor_sim whether the simulated data was censored. If \code{FALSE},
+#'   \code{sim} is returned unchanged and \code{cens$sim} is all \code{NA}.
 #' @return \code{db} with censored \code{dv} in \code{obs} and \code{sim} set to
 #'   \code{NA}, and element \code{cens}: list with \code{obs} and \code{sim},
 #'   character vectors aligned with their rows with values \code{"lloq"},
 #'   \code{"uloq"} or \code{NA} (not censored)
 #' @noRd
-vpcdb_censored_output <- function(db, lloq = NULL, uloq = NULL) {
+vpcdb_censored_output <- function(db, lloq = NULL, uloq = NULL, censor_sim = FALSE) {
   cens <- list(obs = NULL, sim = NULL)
   for (what in c("obs", "sim")) {
     data <- db[[what]]
     if (is.null(data) || is.null(data$dv)) next
     flag <- rep(NA_character_, nrow(data))
+    if (what == "sim" && !censor_sim) {
+      cens[[what]] <- flag
+      next
+    }
     if (!is.null(lloq)) flag[!is.na(data$dv) & data$dv == -Inf] <- "lloq"
     if (!is.null(uloq)) flag[!is.na(data$dv) & data$dv == Inf] <- "uloq"
     censored <- !is.na(flag)

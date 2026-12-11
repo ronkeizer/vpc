@@ -190,9 +190,9 @@ vpc_vpc <- function(sim = NULL,
         drop_missing=!ref_corr
       )
   }
+  censor_sim <- (!is.null(lloq) || !is.null(uloq)) && any_corr
   if(!is.null(vpc_data$sim)) {
     msg("Parsing simulated data...", verbose=verbose)
-    censor_sim <- (!is.null(lloq) || !is.null(uloq)) && any_corr
     if(censor_sim) {
       warning(
         "Prediction- or reference-correction is used together with censored data (<LLOQ or >ULOQ). ",
@@ -321,7 +321,8 @@ vpc_vpc <- function(sim = NULL,
     )
   if(vpcdb) {
     # censored values are returned as NA in `dv`, with the direction in `cens`
-    return(vpcdb_censored_output(vpc_db, lloq = cens_lloq, uloq = cens_uloq))
+    return(vpcdb_censored_output(vpc_db, lloq = cens_lloq, uloq = cens_uloq,
+                                 censor_sim = censor_sim))
   } else {
     msg("Plotting...", verbose=verbose)
     pl <- plot_vpc(vpc_db,

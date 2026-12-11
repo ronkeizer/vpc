@@ -209,7 +209,7 @@ vpc_cens <- function(sim = NULL,
     )
   if(vpcdb) {
     # censored values are returned as NA in `dv`, with the direction in `cens`
-    return(vpcdb_censored_output(vpc_db, lloq = lloq, uloq = uloq))
+    return(vpcdb_censored_output(vpc_db, lloq = lloq, uloq = uloq, censor_sim = FALSE))
   } else {
     msg("Plotting...", verbose=verbose)
     pl <- plot_vpc(db = vpc_db,

@@ -184,6 +184,19 @@ test_that("vpcdb `cens` only flags values censored at a given limit", {
   db <- vpc(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
   expect_true(all(is.na(db$cens$sim)))
   expect_false(anyNA(db$sim$dv))
+  # ... also when they are infinite (e.g. log(0))
+  sim_inf <- sim
+  sim_inf$DV[1] <- -Inf
+  db_inf <- vpc(sim = sim_inf, obs = obs, lloq = 20, vpcdb = TRUE)
+  expect_true(all(is.na(db_inf$cens$sim)))
+  expect_equal(db_inf$sim$dv[1], -Inf)
+  db_cens_inf <- vpc_cens(sim = sim_inf, obs = obs, lloq = 20, vpcdb = TRUE)
+  expect_true(all(is.na(db_cens_inf$cens$sim)))
+  expect_equal(db_cens_inf$sim$dv, sim_inf$DV)
+  # observed data only
+  db_obs <- vpc(obs = obs, lloq = 20, vpcdb = TRUE)
+  expect_equal(db_obs$cens$obs %in% "lloq", obs$DV < 20)
+  expect_null(db_obs$cens$sim)
 })
 
 test_that("plot_vpc() does not keep `cens`, which grows with the simulated data", {
