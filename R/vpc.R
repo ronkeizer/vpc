@@ -56,12 +56,15 @@
 #' @param verbose show debugging information (TRUE or FALSE)
 #' @param ... Other arguments sent to other methods (like xpose or nlmixr);  Note these arguments are not used in the default vpc and are ignored by the default method.
 #' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
-#'   In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) have a
-#'   missing (\code{NA}) \code{dv} in \code{obs} and \code{sim}. The direction of
-#'   censoring is given in the list element \code{cens}, with elements \code{obs}
-#'   and \code{sim}: character vectors aligned with the rows of \code{obs} and
-#'   \code{sim}, with values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not
-#'   censored).
+#'   In the vpcdb, censored values have a missing (\code{NA}) \code{dv} in
+#'   \code{obs} and \code{sim}, and the direction of censoring is given in the
+#'   list element \code{cens}, with elements \code{obs} and \code{sim}:
+#'   character vectors aligned with the rows of \code{obs} and \code{sim}, with
+#'   values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not censored). Observed
+#'   values below \code{lloq} (or above \code{uloq}) are censored. Simulated
+#'   values are censored only with prediction- or reference-correction; otherwise
+#'   they are kept (for the prediction intervals) and \code{cens$sim} is all
+#'   \code{NA}.
 #' @export
 #' @seealso \link{vpc_cens}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -149,6 +152,9 @@ vpc_vpc <- function(sim = NULL,
     )
   lloq <- loq_data$lloq
   uloq <- loq_data$uloq
+  # limits used for censoring (lloq/uloq are cleared below for pc/rcVPC)
+  cens_lloq <- lloq
+  cens_uloq <- uloq
   pred_corr <- loq_data$pred_corr
   pred_corr_lower_bnd <- loq_data$pred_corr_lower_bnd
   cens_type <- loq_data$cens_type
@@ -293,19 +299,15 @@ vpc_vpc <- function(sim = NULL,
     )
   # Wrapup ####
   # data combined and handed off to separate plotting function
-  # censored values are returned as NA in `dv`, with the censoring direction
-  # in `cens` (plot_vpc() does not draw them)
-  out_obs <- uncensor_output(pred_corr_data$obs)
-  out_sim <- uncensor_output(pred_corr_data$sim)
+  # (censored values are -Inf/Inf here, plot_vpc() does not draw them)
   vpc_db <-
     as_vpcdb(
-      sim = out_sim$data,
+      sim = pred_corr_data$sim,
       vpc_dat = calc_data$vpc_dat,
       smooth = smooth,
       stratify = stratify,
       aggr_obs = calc_data$aggr_obs,
-      obs = out_obs$data,
-      cens = list(obs = out_obs$cens, sim = out_sim$cens),
+      obs = pred_corr_data$obs,
       bins = bins,
       facet = facet,
       scales = scales,
@@ -318,7 +320,8 @@ vpc_vpc <- function(sim = NULL,
       show = show
     )
   if(vpcdb) {
-    return(vpc_db)
+    # censored values are returned as NA in `dv`, with the direction in `cens`
+    return(vpcdb_censored_output(vpc_db, lloq = cens_lloq, uloq = cens_uloq))
   } else {
     msg("Plotting...", verbose=verbose)
     pl <- plot_vpc(vpc_db,

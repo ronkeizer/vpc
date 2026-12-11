@@ -7,7 +7,13 @@
   returned in the new element `cens` (`cens$obs`, `cens$sim`: `"lloq"`,
   `"uloq"` or `NA`, aligned with the rows of `obs` and `sim`). Internally,
   censored values are still represented as `-Inf`/`Inf`. `plot_vpc()` does not
-  keep `cens` in the plot object.
+  keep `cens` in the plot object. Simulated values are censored (and flagged)
+  only with prediction- or reference-correction; `vpc()` without correction and
+  `vpc_cens()` keep them as is.
+- `vpc()` with `pred_corr = TRUE`: values for which the prediction-correction
+  fails (non-finite result, e.g. `PRED` equal to `pred_corr_lower_bnd`) are now
+  excluded with a warning, as for reference-correction, instead of being kept
+  as `Inf`/`-Inf` (and counted as censored).
 
 # vpc 1.3.8
 - `vpc_tte(rtte = TRUE, rtte_calc_diff = TRUE)`: the event number (`rtte`) is

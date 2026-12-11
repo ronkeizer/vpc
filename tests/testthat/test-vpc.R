@@ -146,6 +146,46 @@ test_that("censored values are returned as NA with direction in `cens` and not p
   expect_equal(is.na(db_cens$obs$dv), obs$DV < 20)
 })
 
+test_that("vpcdb `cens` only flags values censored at a given limit", {
+  obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
+  sim <- simple_data$sim[simple_data$sim$MDV == 0, ]
+  # integer DV is kept as is without censoring
+  obs_int <- obs
+  obs_int$DV <- as.integer(round(obs_int$DV))
+  db_int <- vpc(sim = sim, obs = obs_int, vpcdb = TRUE)
+  expect_type(db_int$obs$dv, "integer")
+  expect_true(all(is.na(db_int$cens$obs)))
+  # Inf in the internal data always means censored: failed prediction-
+  # corrections (PRED equal to the lower bound: division by zero) are excluded
+  pred <- sim$PRED[sim$REP == 1]  # PRED is taken from the first replicate
+  lb <- pred[pred > 0 & obs$DV > 20][1]
+  warns <- character(0)
+  db_pc <- withCallingHandlers(
+    vpc(sim = sim, obs = obs, lloq = 20, pred_corr = TRUE,
+        pred_corr_lower_bnd = lb, vpcdb = TRUE),
+    warning = function(w) {
+      warns <<- c(warns, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_true(any(grepl("Prediction-correction produced", warns)))
+  bad <- pred == lb & obs$DV >= 20
+  expect_true(any(bad))
+  expect_equal(nrow(db_pc$obs), nrow(obs) - sum(bad))
+  expect_false(any(is.infinite(db_pc$obs$dv)))
+  expect_false(any(db_pc$cens$obs %in% "uloq"))
+  expect_equal(db_pc$cens$obs %in% "lloq", obs$DV[!bad] < 20)
+  # vpc_cens() keeps simulated values (fraction below lloq is calculated
+  # from them), so they are not flagged
+  db_cens <- vpc_cens(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
+  expect_true(all(is.na(db_cens$cens$sim)))
+  expect_equal(db_cens$sim$dv, sim$DV)
+  # vpc() without correction keeps simulated values for the prediction intervals
+  db <- vpc(sim = sim, obs = obs, lloq = 20, vpcdb = TRUE)
+  expect_true(all(is.na(db$cens$sim)))
+  expect_false(anyNA(db$sim$dv))
+})
+
 test_that("plot_vpc() does not keep `cens`, which grows with the simulated data", {
   obs <- simple_data$obs[simple_data$obs$MDV == 0, ]
   sim <- simple_data$sim[simple_data$sim$MDV == 0, ]

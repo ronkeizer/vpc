@@ -16,12 +16,14 @@
 #' @param vpcdb boolean whether to return the underlying vpcdb rather than the plot
 #' @param verbose show debugging information (TRUE or FALSE)
 #' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
-#'   In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) have a
-#'   missing (\code{NA}) \code{dv} in \code{obs} and \code{sim}. The direction of
-#'   censoring is given in the list element \code{cens}, with elements \code{obs}
-#'   and \code{sim}: character vectors aligned with the rows of \code{obs} and
-#'   \code{sim}, with values \code{"lloq"}, \code{"uloq"}, or \code{NA} (not
-#'   censored).
+#'   In the vpcdb, censored observed values (below \code{lloq} or above
+#'   \code{uloq}) have a missing (\code{NA}) \code{dv} in \code{obs}, and the
+#'   direction of censoring is given in the list element \code{cens}, with
+#'   elements \code{obs} and \code{sim}: character vectors aligned with the rows
+#'   of \code{obs} and \code{sim}, with values \code{"lloq"}, \code{"uloq"}, or
+#'   \code{NA} (not censored). Simulated values are kept as is (the fraction
+#'   below/above the limit is calculated from them), so \code{cens$sim} is all
+#'   \code{NA}.
 #' @export
 #' @seealso \link{vpc}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -188,18 +190,15 @@ vpc_cens <- function(sim = NULL,
   }
 
   ## plotting starts here
-  out_obs <- uncensor_output(obs)
-  out_sim <- uncensor_output(sim)
   vpc_db <-
     as_vpcdb(
-      sim = out_sim$data,
+      sim = sim,
       vpc_dat = vpc_dat,
       stratify = stratify,
       stratify_original = stratify_original,
       stratify_color = stratify_color,
       aggr_obs = aggr_obs,
-      obs = out_obs$data,
-      cens = list(obs = out_obs$cens, sim = out_sim$cens),
+      obs = obs,
       bins = bins,
       facet = facet,
       labeller = labeller,
@@ -209,7 +208,8 @@ vpc_cens <- function(sim = NULL,
       show = show
     )
   if(vpcdb) {
-    return(vpc_db)
+    # censored values are returned as NA in `dv`, with the direction in `cens`
+    return(vpcdb_censored_output(vpc_db, lloq = lloq, uloq = uloq))
   } else {
     msg("Plotting...", verbose=verbose)
     pl <- plot_vpc(db = vpc_db,

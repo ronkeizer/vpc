@@ -91,21 +91,37 @@ censor_dv <- function(dv, lloq = NULL, uloq = NULL) {
 #'
 #' Internally, censored values are stored as \code{-Inf} (below \code{lloq}) or
 #' \code{Inf} (above \code{uloq}). In the returned vpcdb object they are
-#' \code{NA} in the \code{dv} column (as in vpc <= 1.2.4, for compatibility with
-#' downstream packages), and the censoring direction is returned separately.
+#' \code{NA} in the \code{dv} column of \code{obs} and \code{sim} (as in vpc
+#' <= 1.2.4, for compatibility with downstream packages), and the censoring
+#' direction is returned in the element \code{cens}.
 #'
-#' @param data data.frame with a \code{dv} column, or \code{NULL}
-#' @return list with \code{data} (censored \code{dv} set to \code{NA}) and
-#'   \code{cens}, a character vector aligned with the rows of \code{data}:
-#'   \code{"lloq"}, \code{"uloq"} or \code{NA} (not censored)
+#' Only \code{-Inf} with \code{lloq} given (or \code{Inf} with \code{uloq}
+#' given) is treated as censored, so that non-finite values from e.g. the
+#' prediction-correction are not reported as censored.
+#'
+#' @param db vpcdb object
+#' @param lloq,uloq limits of quantification used for censoring (before any
+#'   prediction-/reference-correction cleared them)
+#' @return \code{db} with censored \code{dv} in \code{obs} and \code{sim} set to
+#'   \code{NA}, and element \code{cens}: list with \code{obs} and \code{sim},
+#'   character vectors aligned with their rows with values \code{"lloq"},
+#'   \code{"uloq"} or \code{NA} (not censored)
 #' @noRd
-uncensor_output <- function(data) {
-  if (is.null(data) || is.null(data$dv)) {
-    return(list(data = data, cens = NULL))
+vpcdb_censored_output <- function(db, lloq = NULL, uloq = NULL) {
+  cens <- list(obs = NULL, sim = NULL)
+  for (what in c("obs", "sim")) {
+    data <- db[[what]]
+    if (is.null(data) || is.null(data$dv)) next
+    flag <- rep(NA_character_, nrow(data))
+    if (!is.null(lloq)) flag[!is.na(data$dv) & data$dv == -Inf] <- "lloq"
+    if (!is.null(uloq)) flag[!is.na(data$dv) & data$dv == Inf] <- "uloq"
+    censored <- !is.na(flag)
+    if (any(censored)) {
+      data$dv[censored] <- NA
+      db[[what]] <- data
+    }
+    cens[[what]] <- flag
   }
-  cens <- rep(NA_character_, nrow(data))
-  cens[!is.na(data$dv) & data$dv == -Inf] <- "lloq"
-  cens[!is.na(data$dv) & data$dv == Inf] <- "uloq"
-  data$dv[!is.na(cens)] <- NA_real_
-  list(data = data, cens = cens)
+  db$cens <- cens
+  db
 }

@@ -22,18 +22,36 @@ calc_pred_corr_continuous <- function(sim, obs, pred_corr, pred_corr_lower_bnd, 
       )
     }
   }
+  ## values for which the correction fails (non-finite result for a finite
+  ## DV, e.g. PRED equal to `pred_corr_lower_bnd`) are excluded, so that
+  ## -Inf/Inf in the data always means censored
+  obs_bad <- logical(0)
+  sim_bad <- logical(0)
   if(!is.null(obs)) {
     if(pred_corr) {
       msg("Performing prediction-correction on observed data...", verbose=verbose)
+      obs_finite <- is.finite(obs$dv)
       obs <- pred_correction_core(obs, cols$obs$pred, pred_corr_lower_bnd, pred_corr_method)
+      obs_bad <- obs_finite & !is.finite(obs$dv)
     }
   }
   if(!is.null(sim)) {
     sim$sim <- add_sim_index_number(sim, id = "id", sim_label=cols$sim$sim)
     if(pred_corr) {
       msg("Performing prediction-correction on simulated data...", verbose=verbose)
+      sim_finite <- is.finite(sim$dv)
       sim <- pred_correction_core(sim, cols$sim$pred, pred_corr_lower_bnd, pred_corr_method)
+      sim_bad <- sim_finite & !is.finite(sim$dv)
     }
+  }
+  n_bad <- sum(obs_bad) + sum(sim_bad)
+  if(n_bad > 0) {
+    warning(
+      "Prediction-correction produced ", n_bad, " missing or non-finite values ",
+      "(e.g. PRED equal to `pred_corr_lower_bnd`). These are excluded from the VPC."
+    )
+    if(any(obs_bad)) obs <- obs[!obs_bad, , drop = FALSE]
+    if(any(sim_bad)) sim <- sim[!sim_bad, , drop = FALSE]
   }
   list(
     sim=sim,
