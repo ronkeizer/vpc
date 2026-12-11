@@ -29,7 +29,7 @@ auto_bin.numeric <- function(dat, type = "kmeans", n_bins = 8, verbose = FALSE, 
     return(unique(dat))
   }
   # use R's native binning approaches?
-  if(!is.null(type) && type %in% c("jenks", "kmeans", "pretty", "quantile", "hclust", "sd", "bclust", "fisher")) {
+  if(!is.null(type) && type %in% classint_styles) {
     suppressWarnings({
       if(! inherits(n_bins, "numeric") | is.null(n_bins)) {
         bins <- classInt::classIntervals(dat, style = type)
@@ -81,6 +81,10 @@ auto_bin.numeric <- function(dat, type = "kmeans", n_bins = 8, verbose = FALSE, 
   }
   stop(paste0("Binning method ", type, " not implemented yet!"))
 }
+
+#' Binning methods handled by classInt::classIntervals()
+#' @noRd
+classint_styles <- c("jenks", "kmeans", "pretty", "quantile", "hclust", "sd", "bclust", "fisher")
 
 #' @rdname auto_bin
 #' @export

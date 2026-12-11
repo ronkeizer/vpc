@@ -1,10 +1,30 @@
-# vpc 1.3.9
+# vpc 1.3.11
 - vpcdb output (`vpcdb = TRUE`) of `vpc()` and `vpc_cens()`: censored values
   in `obs$dv` (and `sim$dv`, for prediction-/reference-corrected VPCs) are
   returned as `NA` again, as in vpc 1.2.4, instead of `-Inf`/`Inf` (introduced
   in 1.3.5). Downstream packages (e.g. xpose) draw observed points from
   `obs$dv` directly and showed censored observations at the bottom of the
   plot. Internally, censored values are still represented as `-Inf`/`Inf`.
+
+# vpc 1.3.10
+- `vpc()` and `vpc_cens()` without observed data are much faster
+  with the binning methods from classInt (e.g. the default `"jenks"`) when
+  there are many simulations (#132). Bins are now determined from the first
+  simulation (plus further simulations when needed to have at least 500
+  records and enough distinct time points) instead of from all simulated
+  records, since Jenks binning scales quadratically with the number of data
+  points. The outer bin separators are widened when needed to include all
+  simulated data. `vpc_cens()` with 100 simulations of `simple_data` now takes
+  well under a second instead of about 25 minutes.
+
+# vpc 1.3.9
+- Multiplicative prediction-correction: records whose `PRED` equals a nonzero
+  `pred_corr_lower_bnd` (which divides by zero), or for which the correction
+  otherwise turns a finite DV into a non-finite value, are now excluded from
+  the VPC with a warning (#133), as is already done for the reference
+  correction. Previously the resulting `Inf`/`-Inf` values were kept and
+  treated as censored (above ULOQ / below LLOQ). If all records in a bin are
+  excluded, that bin is dropped from the summaries.
 
 # vpc 1.3.8
 - `vpc_tte(rtte = TRUE, rtte_calc_diff = TRUE)`: the event number (`rtte`) is
@@ -68,7 +88,7 @@
     kept, also for prediction-/reference-corrected VPCs. `plot_vpc()` does not
     draw censored observations. Code that uses `is.na()` on the `vpcdb` data
     to find censored values should use `is.infinite()` instead. (Reverted in
-    1.3.9: censored values are returned as `NA` again.)
+    1.3.11: censored values are returned as `NA` again.)
   - the `log_y` floor no longer applies to censored values.
 
 # vpc 1.3.4
