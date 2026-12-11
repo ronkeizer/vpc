@@ -15,7 +15,10 @@
 #' @param ci confidence interval to plot. Default is (0.05, 0.95)
 #' @param vpcdb boolean whether to return the underlying vpcdb rather than the plot
 #' @param verbose show debugging information (TRUE or FALSE)
-#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default)
+#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
+#'   In the vpcdb, censored observed values (below \code{lloq} or above
+#'   \code{uloq}) are \code{NA} in \code{obs$dv}. Simulated values are kept as is
+#'   (the fraction below/above the limit is calculated from them).
 #' @export
 #' @seealso \link{vpc}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -200,6 +203,10 @@ vpc_cens <- function(sim = NULL,
       show = show
     )
   if(vpcdb) {
+    # censored values are returned as NA (as in vpc <= 1.2.4)
+    if(!is.null(vpc_db$obs)) {
+      vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = lloq, uloq = uloq)
+    }
     return(vpc_db)
   } else {
     msg("Plotting...", verbose=verbose)

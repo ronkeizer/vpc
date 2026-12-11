@@ -120,7 +120,10 @@ Binning by stratum is available for all automatic binning methods except
 plotting them on the numeric scale of the independent variable).}
 }
 \value{
-a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default)
+a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
+  In the vpcdb, censored observed values (below \code{lloq} or above
+  \code{uloq}) are \code{NA} in \code{obs$dv}. Simulated values are kept as is
+  (the fraction below/above the limit is calculated from them).
 }
 \description{
 Creates a VPC plot from observed and simulation data for censored data. Function can handle both left- (below lower limit of quantification) and right-censored (above upper limit of quantification) data.

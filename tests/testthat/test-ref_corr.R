@@ -164,7 +164,7 @@ test_that("vpc() with sim_ref and lloq keeps censored data out", {
                obs_cols = fx$obs_cols, sim_cols = fx$sim_cols, software = "nonmem", vpcdb = TRUE),
     "censored"
   )
-  expect_true(all(obj$obs$dv[fx$obs$dv < 0.5] == -Inf))
+  expect_true(all(is.na(obj$obs$dv[fx$obs$dv < 0.5])))
 })
 
 ## Regression tests from PR #117 review (round 1)
@@ -218,16 +218,16 @@ test_that("censoring does not change correction of uncensored values", {
   suppressWarnings(obj_lloq <- rc_vpc(fx, lloq = 0.5))
   keep_obs <- fx$obs$dv >= 0.5
   expect_equal(obj_lloq$obs$dv[keep_obs], obj$obs$dv[keep_obs])
-  expect_true(all(obj_lloq$obs$dv[!keep_obs] == -Inf))
+  expect_true(all(is.na(obj_lloq$obs$dv[!keep_obs])))
   raw_sim <- fx$sim$dv[order(fx$sim$sim, fx$sim$rec)]
   expect_equal(sim_sorted_dv(obj_lloq)[raw_sim >= 0.5], sim_sorted_dv(obj)[raw_sim >= 0.5])
-  expect_true(all(sim_sorted_dv(obj_lloq)[raw_sim < 0.5] == -Inf))
+  expect_true(all(is.na(sim_sorted_dv(obj_lloq)[raw_sim < 0.5])))
   suppressWarnings(obj_uloq <- rc_vpc(fx, uloq = 2))
   keep_obs <- fx$obs$dv <= 2
   expect_equal(obj_uloq$obs$dv[keep_obs], obj$obs$dv[keep_obs])
-  expect_true(all(obj_uloq$obs$dv[!keep_obs] == Inf))
+  expect_true(all(is.na(obj_uloq$obs$dv[!keep_obs])))
   raw_sim_u <- sim_sorted_dv(obj_uloq)[raw_sim > 2]
-  expect_true(all(raw_sim_u == Inf))
+  expect_true(all(is.na(raw_sim_u)))
 })
 
 test_that("log_y floor is applied after correction only", {
@@ -252,7 +252,7 @@ test_that("corrected observations are not re-censored against raw LLOQ", {
   fx <- refcorr_vpc_data()
   suppressWarnings(obj <- rc_vpc(fx, lloq = 1, bins = c(0, 1.5, 3, 6, 10, 13)))
   manual <- obj$obs %>%
-    dplyr::mutate(x = dv) %>%
+    dplyr::mutate(x = ifelse(is.na(dv), -Inf, dv)) %>%  # NA: censored (< lloq)
     dplyr::group_by(strat, bin) %>%
     dplyr::summarise(obs50 = stats::quantile(x, 0.5), .groups = "drop")
   manual$obs50[is.infinite(manual$obs50)] <- NA
@@ -399,8 +399,7 @@ test_that("missing DV is kept aligned during correction, then dropped (#80)", {
   keep <- !(seq_len(nrow(fx$obs)) %in% na_rec)
   expect_equal(obj_na$obs$dv, obj$obs$dv[keep])
   ## missing values are not counted as censored
-  expect_false(anyNA(obj_na$obs$dv))
-  expect_equal(obj_na$obs$dv == -Inf, fx$obs$dv[keep] < 0.5)
+  expect_equal(is.na(obj_na$obs$dv), fx$obs$dv[keep] < 0.5)
 })
 
 test_that("missing DV in reference simulation gives a warning (#80)", {

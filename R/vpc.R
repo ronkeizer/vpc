@@ -55,7 +55,11 @@
 #' @param vpcdb Boolean whether to return the underlying vpcdb rather than the plot
 #' @param verbose show debugging information (TRUE or FALSE)
 #' @param ... Other arguments sent to other methods (like xpose or nlmixr);  Note these arguments are not used in the default vpc and are ignored by the default method.
-#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default)
+#' @return a list containing calculated VPC information (when vpcdb=TRUE), or a ggplot2 object (default).
+#'   In the vpcdb, censored values (below \code{lloq} or above \code{uloq}) are
+#'   \code{NA} in \code{obs$dv}, and also in \code{sim$dv} with prediction- or
+#'   reference-correction. Without correction, simulated values are kept as is
+#'   (they are used for the prediction intervals).
 #' @export
 #' @seealso \link{vpc_cens}, \link{vpc_tte}, \link{vpc_cat}
 #' @examples
@@ -143,6 +147,9 @@ vpc_vpc <- function(sim = NULL,
     )
   lloq <- loq_data$lloq
   uloq <- loq_data$uloq
+  # limits used for censoring (lloq/uloq are cleared below for pc/rcVPC)
+  cens_lloq <- lloq
+  cens_uloq <- uloq
   pred_corr <- loq_data$pred_corr
   pred_corr_lower_bnd <- loq_data$pred_corr_lower_bnd
   cens_type <- loq_data$cens_type
@@ -178,9 +185,9 @@ vpc_vpc <- function(sim = NULL,
         drop_missing=!ref_corr
       )
   }
+  censor_sim <- (!is.null(lloq) || !is.null(uloq)) && any_corr
   if(!is.null(vpc_data$sim)) {
     msg("Parsing simulated data...", verbose=verbose)
-    censor_sim <- (!is.null(lloq) || !is.null(uloq)) && any_corr
     if(censor_sim) {
       warning(
         "Prediction- or reference-correction is used together with censored data (<LLOQ or >ULOQ). ",
@@ -287,7 +294,7 @@ vpc_vpc <- function(sim = NULL,
     )
   # Wrapup ####
   # data combined and handed off to separate plotting function
-  # (censored values are kept as -Inf/Inf, plot_vpc() does not draw them)
+  # (censored values are -Inf/Inf here, plot_vpc() does not draw them)
   vpc_db <-
     as_vpcdb(
       sim = pred_corr_data$sim,
@@ -308,6 +315,13 @@ vpc_vpc <- function(sim = NULL,
       show = show
     )
   if(vpcdb) {
+    # censored values are returned as NA (as in vpc <= 1.2.4)
+    if(!is.null(vpc_db$obs)) {
+      vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = cens_lloq, uloq = cens_uloq)
+    }
+    if(censor_sim && !is.null(vpc_db$sim)) {
+      vpc_db$sim <- censored_to_na(vpc_db$sim, lloq = cens_lloq, uloq = cens_uloq)
+    }
     return(vpc_db)
   } else {
     msg("Plotting...", verbose=verbose)

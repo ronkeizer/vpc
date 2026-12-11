@@ -1,3 +1,11 @@
+# vpc 1.3.11
+- vpcdb output (`vpcdb = TRUE`) of `vpc()` and `vpc_cens()`: censored values
+  in `obs$dv` (and `sim$dv`, for prediction-/reference-corrected VPCs) are
+  returned as `NA` again, as in vpc 1.2.4, instead of `-Inf`/`Inf` (introduced
+  in 1.3.5). Downstream packages (e.g. xpose) draw observed points from
+  `obs$dv` directly and showed censored observations at the bottom of the
+  plot. Internally, censored values are still represented as `-Inf`/`Inf`.
+
 # vpc 1.3.10
 - `vpc()` and `vpc_cens()` without observed data are much faster
   with the binning methods from classInt (e.g. the default `"jenks"`) when
@@ -79,7 +87,8 @@
     `obs$dv`/`sim$dv` of the `vpcdb` output, so the censoring direction is
     kept, also for prediction-/reference-corrected VPCs. `plot_vpc()` does not
     draw censored observations. Code that uses `is.na()` on the `vpcdb` data
-    to find censored values should use `is.infinite()` instead.
+    to find censored values should use `is.infinite()` instead. (Reverted in
+    1.3.11: censored values are returned as `NA` again.)
   - the `log_y` floor no longer applies to censored values.
 
 # vpc 1.3.4

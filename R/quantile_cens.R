@@ -86,3 +86,24 @@ censor_dv <- function(dv, lloq = NULL, uloq = NULL) {
   if (!is.null(uloq)) dv[!is.na(dv) & dv > uloq] <- Inf
   dv
 }
+
+#' Return censored values as missing
+#'
+#' Internally, censored values are stored as \code{-Inf} (below \code{lloq}) or
+#' \code{Inf} (above \code{uloq}). In the vpcdb returned to the user they are
+#' \code{NA}, as in vpc <= 1.2.4 (for compatibility with downstream packages).
+#'
+#' @param data data.frame with a \code{dv} column, or \code{NULL}
+#' @inheritParams define_loq
+#' @return \code{data} with \code{-Inf} (if a finite \code{lloq} is given) and
+#'   \code{Inf} (if a finite \code{uloq} is given) in \code{dv} set to \code{NA}
+#' @noRd
+censored_to_na <- function(data, lloq = NULL, uloq = NULL) {
+  if (is.null(data) || is.null(data$dv)) return(data)
+  censored <- rep(FALSE, nrow(data))
+  # (a value equal to an infinite limit is not censored)
+  if (isTRUE(lloq > -Inf)) censored <- censored | (!is.na(data$dv) & data$dv == -Inf)
+  if (isTRUE(uloq < Inf)) censored <- censored | (!is.na(data$dv) & data$dv == Inf)
+  if (any(censored)) data$dv[censored] <- NA
+  data
+}
