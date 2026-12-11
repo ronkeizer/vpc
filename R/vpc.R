@@ -316,8 +316,10 @@ vpc_vpc <- function(sim = NULL,
     )
   if(vpcdb) {
     # censored values are returned as NA (as in vpc <= 1.2.4)
-    vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = cens_lloq, uloq = cens_uloq)
-    if(censor_sim) {
+    if(!is.null(vpc_db$obs)) {
+      vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = cens_lloq, uloq = cens_uloq)
+    }
+    if(censor_sim && !is.null(vpc_db$sim)) {
       vpc_db$sim <- censored_to_na(vpc_db$sim, lloq = cens_lloq, uloq = cens_uloq)
     }
     return(vpc_db)

@@ -204,7 +204,9 @@ vpc_cens <- function(sim = NULL,
     )
   if(vpcdb) {
     # censored values are returned as NA (as in vpc <= 1.2.4)
-    vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = lloq, uloq = uloq)
+    if(!is.null(vpc_db$obs)) {
+      vpc_db$obs <- censored_to_na(vpc_db$obs, lloq = lloq, uloq = uloq)
+    }
     return(vpc_db)
   } else {
     msg("Plotting...", verbose=verbose)

@@ -95,14 +95,15 @@ censor_dv <- function(dv, lloq = NULL, uloq = NULL) {
 #'
 #' @param data data.frame with a \code{dv} column, or \code{NULL}
 #' @inheritParams define_loq
-#' @return \code{data} with \code{-Inf} (if \code{lloq} is given) and \code{Inf}
-#'   (if \code{uloq} is given) in \code{dv} set to \code{NA}
+#' @return \code{data} with \code{-Inf} (if a finite \code{lloq} is given) and
+#'   \code{Inf} (if a finite \code{uloq} is given) in \code{dv} set to \code{NA}
 #' @noRd
 censored_to_na <- function(data, lloq = NULL, uloq = NULL) {
   if (is.null(data) || is.null(data$dv)) return(data)
   censored <- rep(FALSE, nrow(data))
-  if (!is.null(lloq)) censored <- censored | (!is.na(data$dv) & data$dv == -Inf)
-  if (!is.null(uloq)) censored <- censored | (!is.na(data$dv) & data$dv == Inf)
+  # (a value equal to an infinite limit is not censored)
+  if (!is.null(lloq) && lloq > -Inf) censored <- censored | (!is.na(data$dv) & data$dv == -Inf)
+  if (!is.null(uloq) && uloq < Inf) censored <- censored | (!is.na(data$dv) & data$dv == Inf)
   if (any(censored)) data$dv[censored] <- NA
   data
 }

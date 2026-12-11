@@ -149,6 +149,15 @@ test_that("censored values are returned as NA in the vpcdb and not plotted (#80)
   # observed data only
   db_obs <- vpc(obs = obs, lloq = 20, vpcdb = TRUE)
   expect_equal(is.na(db_obs$obs$dv), obs$DV < 20)
+  # simulated data only: `obs` element is kept (as NULL)
+  sim2 <- sim[sim$REP <= 2, ]
+  expect_true("obs" %in% names(vpc(sim = sim2, lloq = 20, vpcdb = TRUE)))
+  expect_true("obs" %in% names(vpc_cens(sim = sim2, lloq = 20, vpcdb = TRUE)))
+  # a value equal to an infinite limit is not censored
+  obs_inf <- obs
+  obs_inf$DV[1] <- -Inf
+  db_linf <- vpc_cens(sim = sim, obs = obs_inf, lloq = -Inf, vpcdb = TRUE)
+  expect_equal(db_linf$obs$dv[1], -Inf)
 })
 
 test_that("observed upper percentile is drawn when lower percentile is censored (#122)", {
